@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.7.0-next.4 - 2026-11-22
+
+Updates `@oxley/sdk/agents` to everything the updated Agent API serves: swaps on every chain Swap serves, and every action of the bridge (routes, zaps, Solana, Bitcoin, balances, claims). Nothing else
+changes: the Gen10 testnet entry points, the manifest and every other export are as in `0.7.0-next.3`. Every existing agents call keeps its method, path and behaviour. The SDK still signs nothing and
+holds no key; every transaction the API answers is unsigned, and the agent must check what it signs. Bridge transfers made through the Agent API earn no points.
+
+### Added
+
+- **Swaps on every chain.** Every swap call takes an optional `chainId` (Elysium, `99901`, when it names none): `swapTokens({ chainId })`, `swapPrice`, `buildSwap` and `swapStatus` (`chainId` joins `hash` and
+  `buildId`), and the new `searchSwapTokens({ q, chainId? })` (`GET /v1/swap/search`: Swap's own search on Elysium, the bridge's token search on any other chain). A chain Swap does not serve is refused by
+  the API with `UNSUPPORTED_CHAIN` (and `error.body.chains` names the ones it serves); an invalid `chainId` is refused before sending (`INVALID_REQUEST`).
+  - Types: `SwapTokenList` (`chains`, `allowanceHolder`, `wrappedNative`, `chainId`), `SwapSearch`, `SwapSearchQuery`, `SwapStatusQuery`, `SwapVenueQuote`; `chainId` on `SwapPriceQuery`, `SwapBuildRequest`,
+    `SwapPrice` and the quote; the quote kind `enso` (Enso's router on a chain 0x does not serve) with `simulated`, `permit2` and `allowance`; `SwapToken` gains `icon`, `listed`, `verified` and `launch`.
+  - An integrator fee on a swap off Elysium is a transfer of its share of the sell amount, sent first as the `Integrator fee` step (`partnerFee.method` is `transfer`); the swap is quoted and built for what is left.
+- **Every bridge action**, as `POST /v1/bridge/<action>` (the original `quote`, `build` and `status` are unchanged):
+  - routes, any asset on any chain to any asset on any chain: `quoteRoute` (`route-quote`), `continueRoute` (`route-continue`), `prepareRouteStep` (`route-prepare`), `signRoute` (`route-sign`),
+    `routeStatus` (`route-status`) and `searchBridgeTokens` (`route-tokens`);
+  - zaps: `quoteZap` (`zap-quote`), `zapCurves` (`zap-curves`), `prepareZapLeg` (`zap-prepare`) and `zapStatus` (`zap-status`);
+  - Solana to Elysium: `quoteSolana`, `prepareSolana`, `solanaStatus` and `solanaBalances` (`solana-quote`, `-prepare`, `-status`, `-balances`);
+  - Bitcoin out: `quoteBitcoin`, `prepareBitcoin`, `bitcoinStatus`, `bitcoinBalance` and `finishBitcoin` (`bitcoin-quote`, `-prepare`, `-status`, `-balance`, `-finish`);
+  - `balances` (`balances`, with `scan` every token a wallet holds) and `prepareClaim` (`claim`, an Orbit withdrawal's claim or a deposit's redeem).
+- **Types for every request and answer**, exported from `@oxley/sdk/agents` and mirroring the API's JSON: `AnyIntent`, `RouteQuoteRequest`, `RouteQuote`, `RouteCandidate`, `RouteStep` (with `oxleyFee.wallet`),
+  `RouteAction`, `RoutePrepared`, `RoutePrepareRequest`, `RoutePrepareAnswer` (with the `buildId`), `RouteContinueRequest`, `RouteSignRequest`, `RouteStatusRequest`, `RouteStatus`, `RouteTokens`,
+  `ZapIntent`, `ZapQuote`, `ZapLeg`, `ZapCurves`, `ZapPrepareRequest`, `ZapStatusRequest`, `ZapStatus`, `SolanaIntent`, `SolanaPrepare`, `BitcoinIntent`, `BitcoinQuote`, `BitcoinPrepare`, `BitcoinFinishAnswer`,
+  `Balances`, `ClaimAnswer` and the rest.
+- **The integrator fee only where the API takes it.** `integratorFee` is part of the request types of `swapPrice`, `buildSwap`, `bridgeQuote`, `buildBridge`, `quoteRoute`, `continueRoute` and
+  `prepareRouteStep` alone: a zap, Solana, Bitcoin, route-signature, route-status, balance or claim call that names one is a type error, and one that reaches the client anyway is refused before sending
+  (`INVALID_REQUEST`), as the API refuses it (`INVALID_INTEGRATOR_FEE`).
+- Before each call is sent, the shape the API itself refuses is refused: chain ids, base-unit amounts, addresses, slippage, the weights of a zap (1 to 10,000 each, summing to 10,000, at most 8 sources and targets),
+  step indexes and hashes.
+- `checkRouteActions(actions, { account, chainId? })`: the local pre-signing check of a route's or a zap's `prepared.actions`, as `checkAgentSteps` is for a build's steps. `agentTransaction` now takes any
+  object with a `tx`, so it turns a route action into a viem request too.
+- Constants: `AGENT_SOLANA_CHAIN_ID` (1861167595), `AGENT_BITCOIN_CHAIN_ID` (8253038) and `AGENT_NATIVE_TOKEN` (`0xeeee...eeee`, a chain's coin as a token).
+- `docs/agents.md` and the README's Agent API section cover the new calls (a route from Base USDC to Elysium, a zap with two sources and a basket, a swap on Base), the lanes, the new limits kinds (estimates and
+  searches), the 32 MCP tools and the new error codes.
+
+### Changed
+
+- Answer types are more precise: `BridgeConfig` names `anyRoute`, `zap`, `limits`, `ravnElysiumTokens` and the lane and chain fields (`kind`, `origin`, `destination`, `route`,
+  `providers`, `via`...), `BridgeQuoteView.fees` is typed (`bridgeFeeUsd`, `networkCostUsd`, `oxleyFee`, `swapFee`), `BridgeBuild.prepared` names its `leg`, `steps`, `simulated` and `expiresAt`, and a bridge status's
+  `delivery` names `executionTxHash`, `refundChainId`, `refundTxHash`, `deadline`, `etaAt` and `claimable`. `BridgeIntent` gains `route` (an Enso step of a route). `SwapTokenList` replaces the loose answer of
+  `swapTokens`, which still keeps any further field the API sends.
+- `scripts/check-package.mjs` checks the new value exports and calls from the installed archive.
+
 ## 0.7.0-next.3 - 2026-11-13
 
 Adds `@oxley/sdk/agents`, a fetch-only client for the hosted Oxley Agent API, so agents can swap and bridge through Oxley with an API key. It is the SDK's first mainnet surface:

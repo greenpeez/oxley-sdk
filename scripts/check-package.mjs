@@ -93,8 +93,9 @@ try {
     assert.deepEqual(names(zeroEx), ['buildZeroExBasic', 'zeroExBasicAbi']);
     assert.deepEqual(names(data), ['DataApiError', 'createOxleyDataClient', 'isCurrentData']);
     assert.deepEqual(names(agents), ${JSON.stringify([
-      "AGENT_KEY_ISSUE_WINDOW_MS", "AGENT_SWAP_CHAIN_ID", "AgentApiError", "MAX_AGENT_KEYS", "MAX_SLIPPAGE_BPS", "MIN_SLIPPAGE_BPS", "OXLEY_AGENT_API_URL", "agentKeyMessage",
-      "agentMcpServer", "agentTransaction", "checkAgentSteps", "createOxleyAgentClient", "prepareAgentKeyRequest", "requestAgentApiKey"])});
+      "AGENT_BITCOIN_CHAIN_ID", "AGENT_KEY_ISSUE_WINDOW_MS", "AGENT_NATIVE_TOKEN", "AGENT_SOLANA_CHAIN_ID", "AGENT_SWAP_CHAIN_ID", "AgentApiError", "MAX_AGENT_KEYS", "MAX_SLIPPAGE_BPS",
+      "MIN_SLIPPAGE_BPS", "OXLEY_AGENT_API_URL", "agentKeyMessage", "agentMcpServer", "agentTransaction", "checkAgentSteps", "checkRouteActions", "createOxleyAgentClient", "prepareAgentKeyRequest",
+      "requestAgentApiKey"])});
     // The Agent API client: the key message the API verifies, and a call that carries the key, from the installed archive.
     assert.equal(agents.agentKeyMessage('0x00000000000000000000000000000000000c0de1', '2026-11-13T09:30:00.000Z'),
       'Oxley API key\\nAddress: 0x00000000000000000000000000000000000c0dE1\\nIssued at: 2026-11-13T09:30:00.000Z');
@@ -102,6 +103,12 @@ try {
     const agentClient = agents.createOxleyAgentClient({ apiKey: 'oxk_' + 'A'.repeat(43), fetch: async (url, init) => { agentCalls.push([String(url), init.headers.authorization]); return new Response('{"tier":"starter"}'); } });
     assert.deepEqual(await agentClient.me(), { tier: 'starter' });
     assert.deepEqual(agentCalls, [['https://oxley-agents.web3bandit.workers.dev/v1/me', 'Bearer oxk_' + 'A'.repeat(43)]]);
+    // Swaps on every chain and every bridge action: each call is there, and a swap names its chain.
+    for (const method of ['swapTokens', 'searchSwapTokens', 'quoteRoute', 'continueRoute', 'prepareRouteStep', 'signRoute', 'routeStatus', 'searchBridgeTokens', 'quoteZap', 'zapCurves', 'prepareZapLeg', 'zapStatus',
+      'quoteSolana', 'prepareSolana', 'solanaStatus', 'solanaBalances', 'quoteBitcoin', 'prepareBitcoin', 'bitcoinStatus', 'bitcoinBalance', 'finishBitcoin', 'balances', 'prepareClaim']) assert.equal(typeof agentClient[method], 'function', method);
+    await agentClient.swapTokens({ chainId: 8453 });
+    assert.equal(agentCalls.at(-1)[0], 'https://oxley-agents.web3bandit.workers.dev/v1/swap/tokens?chainId=8453');
+    assert.equal(agents.AGENT_SOLANA_CHAIN_ID, 1861167595); assert.equal(agents.AGENT_BITCOIN_CHAIN_ID, 8253038);
 
     // The bundled testnet deployment is the reviewed one, parses, and is the embedded export.
     const parsed = sdk.parseDeployment(deployment);

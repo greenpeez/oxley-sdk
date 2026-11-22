@@ -1,7 +1,7 @@
 {
   "name": "@oxley/sdk",
-  "version": "0.7.0-next.3",
-  "description": "Oxley Gen10 auctions on Elysium: launches, market data, quotes, swaps (with optional integrator fees), terms, Dynamic Bids and rebids, and claim and refund transactions, as unsigned calldata for apps, bots and AI agents; plus a client for the Oxley Agent API (mainnet swaps and the bridge, with API keys and an MCP server)",
+  "version": "0.7.0-next.4",
+  "description": "Oxley Gen10 auctions on Elysium: launches, market data, quotes, swaps (with optional integrator fees), terms, Dynamic Bids and rebids, and claim and refund transactions, as unsigned calldata for apps, bots and AI agents; plus a client for the Oxley Agent API (mainnet swaps on every chain Swap serves, and every bridge action: routes, zaps, Solana and Bitcoin, with API keys and an MCP server)",
   "type": "module",
   "license": "MIT",
   "repository": {

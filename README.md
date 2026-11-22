@@ -6,10 +6,10 @@ swaps, quotes and terms of those markets. Everything is read from chain through 
 client and returned as **unsigned** calldata; the SDK never signs, broadcasts or holds keys.
 It runs in Node.js 20+ and browser applications, with no Oxley API key, backend, callback,
 provider allowlist or Uniswap v4 hook.
-The one exception is opt-in: `@oxley/sdk/agents`, a client for the hosted Agent API (mainnet swaps and the
-bridge for agents, with an API key; see [below](#agent-api-swaps-and-the-bridge)).
+The one exception is opt-in: `@oxley/sdk/agents`, a client for the hosted Agent API (mainnet swaps on every chain Swap serves and
+every bridge action for agents, with an API key; see [below](#agent-api-swaps-and-the-bridge)).
 
-This repository contains the **Elysium SDK**, version `0.7.0-next.3`, as ESM with
+This repository contains the **Elysium SDK**, version `0.7.0-next.4`, as ESM with
 TypeScript declarations. The `0.7` line is a breaking release: the earlier flat-fee, Gen2,
 Gen3, Gen8 and Gen9 support and `createOxleyMarkets` are gone, and the launch client is back
 for Gen10 only (see the [changelog](CHANGELOG.md) for the removals and an old to new table of
@@ -54,7 +54,7 @@ again from fresh chain state; a timeout is never proof that nothing was sent. Wo
 [the launch guide](docs/launch.md) and its [example](examples/launch.ts), then
 [the auction guide](docs/auctions.md) and its [example](examples/dynamic-bid.ts).
 
-To swap on Elysium mainnet or bridge between chains, an agent uses the [Agent API](#agent-api-swaps-and-the-bridge) instead: an API key,
+To swap on Elysium mainnet or any chain Swap serves, or to bridge any asset on any chain to any asset on any chain, an agent uses the [Agent API](#agent-api-swaps-and-the-bridge) instead: an API key,
 tiered limits that rise with volume, integrator fees and an MCP server.
 
 ## Start Here
@@ -66,7 +66,7 @@ tiered limits that rise with volume, integrator fees and an MCP server.
 - Trading the markets auctions create, terms and the opening surcharge: [markets](docs/markets.md).
 - Aggregators and exchanges: [provider handoff](docs/provider-handoff.md), [0x source guide](docs/0x.md), [mainnet requirements](docs/mainnet.md).
 - Wallets and apps adding their own fee: [integrator fees](docs/integrator-fees.md) and [example](examples/integrator-fee.ts).
-- Agents swapping and bridging on mainnet: [Agent API guide](docs/agents.md) (keys, tiers, swaps, the bridge, integrator fees, MCP) and [example](examples/agents.ts).
+- Agents swapping and bridging on mainnet: [Agent API guide](docs/agents.md) (keys, tiers, swaps on every chain, routes, zaps, Solana and Bitcoin, integrator fees, MCP) and [example](examples/agents.ts).
 - Frontend builders: [indexed data API](docs/data-api.md) and [polling example](examples/live-data.ts).
 - Launch floors: [launch floor rules](docs/launch.md#launch-floor-rules) and [example](examples/launch-floor.ts).
 - Evidence: [validation overview](docs/validation.md), [auction tests](docs/auction-validation.md), [live data checks](docs/data-validation.md).
@@ -95,7 +95,7 @@ dist-tags determine the default version.
 | `@oxley/sdk/launch` | `createOxleyLaunchClient` (verify, `prepareLaunch`, `getLaunch`, the scheduled-launch, bond refund and creator fee calls), the offline launch and creator-account builders, `launchDealId`, `newDraftSalt`, the exact-duration and schedule helpers, the launch ABIs and the pure launch-floor rules (`validateLaunchFloor`, `minimumRaiseFloor`, `quoteAuctionFloor`) |
 | `@oxley/sdk/metadata` | `createOxleyMetadataClient`: builds and sends the creator's signed token details and image publications (fetch-only; the SDK never signs), and the validators and EIP-712 typed data they use |
 | `@oxley/sdk/abis` | Every typed ABI subset |
-| `@oxley/sdk/agents` | `createOxleyAgentClient`: fetch-only client for the hosted Agent API (mainnet swaps and the bridge), `requestAgentApiKey`, `checkAgentSteps`, `agentTransaction`, `agentMcpServer`, `AgentApiError` |
+| `@oxley/sdk/agents` | `createOxleyAgentClient`: fetch-only client for the hosted Agent API (mainnet swaps on every chain Swap serves, and every bridge action: routes, zaps, Solana, Bitcoin, balances, claims), `requestAgentApiKey`, `checkAgentSteps`, `checkRouteActions`, `agentTransaction`, `agentMcpServer`, `AgentApiError` |
 | `@oxley/sdk/0x` | `buildZeroExBasic`, the optional 0x BASIC source action |
 | `@oxley/sdk/data` | `createOxleyDataClient`: fetch-only client for the public indexed data API |
 | `@oxley/sdk/abis/*.json` | Full compiler ABIs of the deployed Gen10 build: `curve`, `bid-router`, `bid-hook`, `terms-registry`, `auction-controller`, `adapter`, `registry`, `exposure-helper`, `creator-account`, `creator-account-factory`, `bond-escrow`, `entry-controller`, `fee-router`, and the vendor `cca-auction`. Each typed ABI subset is tested against its file; [live-artifacts.json](docs/live-artifacts.json) proves which build they come from |
@@ -265,9 +265,10 @@ These feeds are for display, **not transaction preparation or signing authority*
 
 ## Agent API: Swaps And The Bridge
 
-`@oxley/sdk/agents` is a fetch-only client for the hosted Oxley Agent API. It runs on **mainnet**, unlike the rest of this SDK. It swaps on Elysium (chain `99901`) at the
-best of 0x's routes and Nest's pools, and bridges between Elysium, Ethereum, Arbitrum, Base, BNB, HyperEVM, Robinhood Chain and out to Solana. Every build comes back as unsigned
-steps, which the agent's own wallet sends in order.
+`@oxley/sdk/agents` is a fetch-only client for the hosted Oxley Agent API. It runs on **mainnet**, unlike the rest of this SDK. It swaps on Elysium (chain `99901`) and on every chain Swap
+serves (`chainId`), at the best of the venues asked (0x, Nest's pools, Enso's router), and bridges any asset on any chain to any asset on any chain: routes (the race of every provider),
+zaps (several assets sold, one bridge, one asset or a basket received), Solana and Bitcoin, with a wallet's balances and Orbit claims. **Every transaction comes back unsigned**: the
+agent's own wallet checks it, signs it and sends it, in order. The SDK holds no key and no funds.
 
 ```ts
 import { privateKeyToAccount } from 'viem/accounts';
@@ -287,18 +288,57 @@ for (const step of checkAgentSteps(build.steps, { account: account.address, chai
 await oxley.report({ buildId: build.buildId, txHash: hash! }); // counts the volume toward the key's tier
 ```
 
+The same swap on Base names its chain, and every step of the build is on it:
+
+```ts
+import { AGENT_NATIVE_TOKEN } from '@oxley/sdk/agents';
+
+const base = await oxley.swapTokens({ chainId: 8453 }); // Base's own list; swapTokens().chains lists every chain Swap serves
+const baseUsdc = base.tokens.find(token => token.symbol === 'USDC')!.address;
+const onBase = await oxley.buildSwap({ chainId: 8453, sellToken: baseUsdc, buyToken: AGENT_NATIVE_TOKEN, sellAmount: '10000000', taker: account.address, slippageBps: 50 });
+checkAgentSteps(onBase.steps, { account: account.address, chainId: 8453 });
+```
+
+A route from Base USDC to Elysium USDC, and a zap that sells USDC and ETH on Base and receives a 60/40 basket of USDC and HYPE on Elysium (all unsigned; `prepared.actions` run in order):
+
+```ts
+import { checkRouteActions } from '@oxley/sdk/agents';
+
+const intent = { account: account.address, recipient: account.address, sourceChainId: 8453, destinationChainId: 99901,
+  tokenIn: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', tokenOut: '0xb47c4c8f73f009cc0c0d3f92b388d13e293f0b65', amountIn: '10000000', slippageBps: 50 };
+const { winner } = await oxley.quoteRoute(intent); // every provider asked; the cheapest overall wins; winner.ticket goes back unchanged
+const step = await oxley.prepareRouteStep({ intent, candidateId: winner.id, stepIndex: 0, amountIn: winner.steps[0]!.amountIn,
+  reviewed: { minAmountOut: winner.steps[0]!.minAmountOut, venues: winner.steps[0]!.venues }, ticket: winner.ticket! });
+checkRouteActions(step.prepared.actions, { account: account.address }); // then send the actions that carry a tx, with agentTransaction(action)
+
+const zap = { account: account.address, recipient: account.address, sourceChainId: 8453, destinationChainId: 99901, slippageBps: 50,
+  sources: [{ token: intent.tokenIn, amountIn: '20000000' }, { token: AGENT_NATIVE_TOKEN, amountIn: '5000000000000000' }],
+  targets: [{ token: intent.tokenOut, weightBps: 6000 }, { token: AGENT_NATIVE_TOKEN, weightBps: 4000 }] }; // the weights sum to 10000
+const quote = await oxley.quoteZap(zap); // its legs (sell, bridge, buy), totals in dollars and a ticket
+const leg = await oxley.prepareZapLeg({ intent: zap, ticket: quote.ticket!, legId: quote.legs[0]!.id, amountIn: quote.legs[0]!.amountIn });
+```
+
 | Method | Result |
 | --- | --- |
 | `requestAgentApiKey({ signer })`, `prepareAgentKeyRequest(address)`, `issueKey(...)`, `revokeKey()` | A key for a wallet that signs the key message (EOA, at most 3 live keys) |
 | `me()` | Tier, limits (swap and bridge), 30-day confirmed volume and the fee-paying part that moves the tier by itself. Starter for a new key; Builder at $50,000, Growth at $100,000, Pro at $500,000 of fee-paying volume |
-| `swapTokens()`, `swapPrice(...)`, `buildSwap(...)`, `swapStatus(...)` | Swap's tokens, an indicative price, the unsigned steps with a `buildId`, a sent swap's outcome |
-| `bridgeConfig()`, `bridgeQuote(intent)`, `buildBridge({ ...intent, via })`, `bridgeStatus(...)` | Chains and lanes, every hop's quote, the first leg's unsigned steps, a transfer's progress |
+| `swapTokens({ chainId? })`, `searchSwapTokens({ q, chainId? })`, `swapPrice(...)`, `buildSwap(...)`, `swapStatus(...)` | Swap's tokens (and the `chains` it serves), a token search, an indicative price, the unsigned steps with a `buildId`, a sent swap's outcome; each takes an optional `chainId` (Elysium when it names none) |
+| `bridgeConfig()`, `bridgeQuote(intent)`, `buildBridge({ ...intent, via })`, `bridgeStatus(...)` | Chains and lanes (and which are open), every hop's quote, the first leg's unsigned steps, a transfer's progress |
+| `quoteRoute`, `continueRoute`, `prepareRouteStep`, `signRoute`, `routeStatus`, `searchBridgeTokens` | Any asset on any chain to any asset on any chain: the race of every provider, a step prepared as unsigned `actions`, a signature posted, a step followed, a chain's tokens |
+| `quoteZap`, `zapCurves`, `prepareZapLeg`, `zapStatus` | Sell several assets, bridge once, receive one asset or a weighted basket |
+| `quoteSolana`, `prepareSolana`, `solanaStatus`, `solanaBalances` | Solana to Elysium through Relay |
+| `quoteBitcoin`, `prepareBitcoin`, `bitcoinStatus`, `bitcoinBalance`, `finishBitcoin` | Bitcoin out through Ravn, and the second step on Elysium |
+| `balances(...)`, `prepareClaim(...)` | A wallet's balances (with `scan`, every token it holds), the unsigned claim of an Orbit withdrawal or redeem |
 | `report({ buildId, txHash })` | Counts a sent build once its receipt matches the build |
-| `agentMcpServer(key)` | The `mcpServers` entry for the API's MCP server (`POST /mcp`, 10 tools) |
+| `agentMcpServer(key)` | The `mcpServers` entry for the API's MCP server (`POST /mcp`, 32 tools) |
 
-Pass `integratorFee: { recipient, bps }` to add your own fee on top of Oxley's, up to the tier's cap. It is paid straight to `recipient`: inside the swap on a 0x route, or as a
-separate first step on a Nest pool route and on every bridge leg. A 429 is waited out once when its `retry-after` is short. Every refusal is an `AgentApiError` with the API's
-`code` and `reason`. See [the Agent API guide](docs/agents.md) and [example](examples/agents.ts).
+Check what you sign: `checkAgentSteps` (a build's `steps`) and `checkRouteActions` (a route's or a zap's `actions`) check that every transaction is well formed, from your wallet and on one chain; they do not
+prove the calldata is safe. Bridge transfers made through the Agent API earn no points.
+
+Pass `integratorFee: { recipient, bps }` to add your own fee, up to the tier's cap, to `swapPrice`, `buildSwap`, `bridgeQuote`, `buildBridge`, `quoteRoute`, `continueRoute` and `prepareRouteStep`; no other call
+takes one, and the types of the others have no such field. It is paid straight to `recipient`: inside the swap on a 0x route on Elysium, or as a separate first step on a Nest pool route, on every swap off
+Elysium and on every bridge leg and route. A 429 is waited out once when its `retry-after` is short. Every refusal is an `AgentApiError` with the API's `code` and `reason`
+(`UNSUPPORTED_CHAIN` names the chains Swap serves in `error.body.chains`). See [the Agent API guide](docs/agents.md) and [example](examples/agents.ts).
 
 ## Independent Quotes And Minimums
 
