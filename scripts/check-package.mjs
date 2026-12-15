@@ -12,7 +12,7 @@ const root = process.cwd();
 const output = execFileSync("npm", ["pack", "--json", "--ignore-scripts"], { encoding: "utf8" });
 const [pack] = JSON.parse(output);
 const packed = path => pack.files.some(file => file.path === path);
-for (const path of ["dist/index.js", "dist/index.d.ts", "dist/data.d.ts", "dist/auctions.d.ts", "dist/launch.d.ts", "dist/metadata.d.ts", "dist/abis.d.ts", "dist/zero-ex.d.ts", "dist/agents.js", "dist/agents.d.ts",
+for (const path of ["dist/index.js", "dist/index.d.ts", "dist/data.d.ts", "dist/auctions.d.ts", "dist/launch.d.ts", "dist/metadata.d.ts", "dist/abis.d.ts", "dist/zero-ex.d.ts", "dist/uniswap-v4.js", "dist/uniswap-v4.d.ts", "docs/uniswap-v4.md", "examples/uniswap-v4.ts", "dist/agents.js", "dist/agents.d.ts",
   "docs/data-api.md", "docs/agents.md", "docs/auctions.md", "docs/launch.md", "docs/creator.md", "docs/markets.md", "docs/integrator-fees.md", "docs/mainnet.md", "docs/live-artifacts.json",
   MANIFEST.file, "deployments/mainnet.template.json", "abis/curve.json", "abis/bid-router.json", "abis/bid-hook.json", "abis/terms-registry.json",
   "abis/cca-auction.json", "abis/auction-controller.json", "abis/adapter.json", "abis/registry.json", "abis/exposure-helper.json", "abis/creator-account.json",
@@ -38,6 +38,7 @@ try {
     import * as launch from '@oxley/sdk/launch';
     import * as metadata from '@oxley/sdk/metadata';
     import * as zeroEx from '@oxley/sdk/0x';
+    import * as uniswapV4 from '@oxley/sdk/uniswap-v4';
     import * as data from '@oxley/sdk/data';
     import * as agents from '@oxley/sdk/agents';
     import deployment from '@oxley/sdk/deployments/elysium-testnet.json' with { type: 'json' };
@@ -91,6 +92,11 @@ try {
       "parseTokenMetadataIntent", "publicationTypedData", "tokenImageCid", "tokenImageMessage", "tokenMetadataHash", "tokenMetadataMessage", "validTokenMetadataRecord",
       "validateTokenImage"])});
     assert.deepEqual(names(zeroEx), ['buildZeroExBasic', 'zeroExBasicAbi']);
+    assert.equal(uniswapV4.ELYSIUM_ADAPTER_HOOK, '0x631b0DC4523Cec20922D33bC62FBD2111184A8A8');
+    assert.equal(uniswapV4.adapterPool({ hook: uniswapV4.ELYSIUM_ADAPTER_HOOK, usdc: uniswapV4.ELYSIUM_USDC, coin: '0x3BF5Da5205324cE968B6f43b3e995d9F3A49A0e6' }).poolId,
+      '0xcd302de65475f157a18242e00cc628f44d790285f1ac0094169112b6444298ed');
+    assert.equal(uniswapV4.buildAdapterSell({ hook: uniswapV4.ELYSIUM_ADAPTER_HOOK, usdc: uniswapV4.ELYSIUM_USDC, coin: '0x3BF5Da5205324cE968B6f43b3e995d9F3A49A0e6',
+      amountIn: 1n, minAmountOut: 1n, deadline: 1800000000n }).data.slice(0, 10), '0x3593564c');
     assert.deepEqual(names(data), ['DataApiError', 'createOxleyDataClient', 'isCurrentData']);
     assert.deepEqual(names(agents), ${JSON.stringify([
       "AGENT_BITCOIN_CHAIN_ID", "AGENT_KEY_ISSUE_WINDOW_MS", "AGENT_NATIVE_TOKEN", "AGENT_SOLANA_CHAIN_ID", "AGENT_SWAP_CHAIN_ID", "AgentApiError", "MAX_AGENT_KEYS", "MAX_SLIPPAGE_BPS",

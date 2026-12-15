@@ -9,7 +9,7 @@ provider allowlist or Uniswap v4 hook.
 The one exception is opt-in: `@oxley/sdk/agents`, a client for the hosted Agent API (mainnet swaps on every chain Swap serves and
 every bridge action for agents, with an API key; see [below](#agent-api-swaps-and-the-bridge)).
 
-This repository contains the **Elysium SDK**, version `0.7.0-next.4`, as ESM with
+This repository contains the **Elysium SDK**, version `0.7.0-next.5`, as ESM with
 TypeScript declarations. The `0.7` line is a breaking release: the earlier flat-fee, Gen2,
 Gen3, Gen8 and Gen9 support and `createOxleyMarkets` are gone, and the launch client is back
 for Gen10 only (see the [changelog](CHANGELOG.md) for the removals and an old to new table of
@@ -66,6 +66,7 @@ tiered limits that rise with volume, integrator fees and an MCP server.
 - Trading the markets auctions create, terms and the opening surcharge: [markets](docs/markets.md).
 - Aggregators and exchanges: [provider handoff](docs/provider-handoff.md), [0x source guide](docs/0x.md), [mainnet requirements](docs/mainnet.md).
 - Wallets and apps adding their own fee: [integrator fees](docs/integrator-fees.md) and [example](examples/integrator-fee.ts).
+- Trading bots and routers on mainnet: [Uniswap v4 adapter guide](docs/uniswap-v4.md) and [example](examples/uniswap-v4.ts): every Oxley coin on the curve has a v4 pool a standard Universal Router swap can trade.
 - Agents swapping and bridging on mainnet: [Agent API guide](docs/agents.md) (keys, tiers, swaps on every chain, routes, zaps, Solana and Bitcoin, integrator fees, MCP) and [example](examples/agents.ts).
 - Frontend builders: [indexed data API](docs/data-api.md) and [polling example](examples/live-data.ts).
 - Launch floors: [launch floor rules](docs/launch.md#launch-floor-rules) and [example](examples/launch-floor.ts).
@@ -97,6 +98,7 @@ dist-tags determine the default version.
 | `@oxley/sdk/abis` | Every typed ABI subset |
 | `@oxley/sdk/agents` | `createOxleyAgentClient`: fetch-only client for the hosted Agent API (mainnet swaps on every chain Swap serves, and every bridge action: routes, zaps, Solana, Bitcoin, balances, claims), `requestAgentApiKey`, `checkAgentSteps`, `checkRouteActions`, `agentTransaction`, `agentMcpServer`, `AgentApiError` |
 | `@oxley/sdk/0x` | `buildZeroExBasic`, the optional 0x BASIC source action |
+| `@oxley/sdk/uniswap-v4` | Trading Oxley coins on Elysium mainnet through their Uniswap v4 pools (the curve adapter hook): `adapterPool`, `buildAdapterBuy`, `buildAdapterSell`, `decodeAdapterSwap`, `adapterBuyQuoteParams`, `decodeAdapterRevert`, the mainnet addresses, limits and ABIs |
 | `@oxley/sdk/data` | `createOxleyDataClient`: fetch-only client for the public indexed data API |
 | `@oxley/sdk/abis/*.json` | Full compiler ABIs of the deployed Gen10 build: `curve`, `bid-router`, `bid-hook`, `terms-registry`, `auction-controller`, `adapter`, `registry`, `exposure-helper`, `creator-account`, `creator-account-factory`, `bond-escrow`, `entry-controller`, `fee-router`, and the vendor `cca-auction`. Each typed ABI subset is tested against its file; [live-artifacts.json](docs/live-artifacts.json) proves which build they come from |
 | `@oxley/sdk/deployments/*.json` | `elysium-testnet.json` (reviewed Gen10 testnet manifest) and `mainnet.template.json` |

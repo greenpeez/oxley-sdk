@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.7.0-next.5 - 2026-12-15
+
+Adds `@oxley/sdk/uniswap-v4`: trading Oxley coins on Elysium mainnet through their Uniswap v4 pools. Nothing else changes: the Gen10 testnet entry points, the manifest, the Agent API client and every
+other export are as in `0.7.0-next.4`. The module is pure encoding and decoding over `viem`: it signs nothing, sends nothing and reads no chain.
+
+### Added
+
+- **The curve adapter hook, live on Elysium mainnet (chain `99901`) since 2026-12-15, block 24,872,707.** Every coin that trades on Oxley's price curve can have one Uniswap v4 pool, and a swap in that
+  pool is filled by a trade on the curve. The pool holds no liquidity and its own price means nothing: quote from the curve or by simulation, never from the pool's state.
+- `ELYSIUM_ADAPTER_HOOK`, `ELYSIUM_ADAPTER_HOOK_DEPLOY_BLOCK`, `ELYSIUM_ADAPTER_CURVE`, `ELYSIUM_POOL_MANAGER`, `ELYSIUM_UNIVERSAL_ROUTER`, `ELYSIUM_PERMIT2`, `ELYSIUM_USDC`, `ELYSIUM_V4_QUOTER`
+  and `ELYSIUM_APP_UNIVERSAL_ROUTER`. Every function takes the hook address as an argument; none has a default.
+- `adapterPoolKey`, `adapterPoolId` and `adapterPool`: a coin's pool key (the coin and USDC in address order, fee 0, tick spacing 200, the hook), its pool id and which side the coin is on.
+- `buildAdapterBuy`, `buildAdapterSell` and `buildAdapterSwap`: the Universal Router `execute` calldata for one exact-input swap. A buy is SWAP_EXACT_IN_SINGLE, SETTLE_ALL, TAKE_ALL. A sell pays
+  first (SETTLE, SWAP_EXACT_IN_SINGLE, TAKE_ALL), because the hook takes a sell's coins out of the PoolManager before the router has paid them in. `decodeAdapterSwap` reads a call back and refuses
+  anything the builders would not write.
+- `adapterBuyQuoteParams` for the V4Quoter (buys), and `ADAPTER_PROBE_MIN_AMOUNT_OUT` with `adapterOutputFromProbeRevert`: simulate any swap with the largest minimum out and read what it would have
+  paid from the router's `V4TooLittleReceived`. This quotes sells and split swaps too.
+- `decodeAdapterRevert` and `isAdapterSwapTooLarge`: name a revert through the router's, the quoter's and the PoolManager's wrappers (hook errors, curve errors, the router's own).
+- `ADAPTER_MAX_CURVE_TRADES` (32) and `ADAPTER_MAX_REFUSALS` (12): the curve refuses one trade that moves the price more than 4.5%, so the hook splits a swap itself; past either bound the swap
+  reverts with `SwapTooLarge()`. A swap fills completely or reverts.
+- ABIs: `adapterHookAbi`, `adapterCurveEventsAbi`, `adapterCurveErrorsAbi`, `v4CoreErrorsAbi`, `universalRouterAbi`, `universalRouterErrorsAbi`, `permit2Abi`, `v4QuoterAbi`.
+- [`docs/uniswap-v4.md`](docs/uniswap-v4.md) and [`examples/uniswap-v4.ts`](examples/uniswap-v4.ts). The full guide is https://oxley.fun/docs/trading-bots.
+- Tests compare the calldata with bytes the live Universal Router and hook accepted, the pool ids with the live PoolManager's, and the quote parameters with the live quoter's answers.
+
 ## 0.7.0-next.4 - 2026-11-22
 
 Updates `@oxley/sdk/agents` to everything the updated Agent API serves: swaps on every chain Swap serves, and every action of the bridge (routes, zaps, Solana, Bitcoin, balances, claims). Nothing else
